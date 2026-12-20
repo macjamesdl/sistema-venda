@@ -1,0 +1,376 @@
+{
+  "entities": {
+    "Usuario": {
+      "title": "Usuario",
+      "description": "Perfil do vendedor ou usuário da empresa representante.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "representativeCompany": { "type": "string", "maxLength": 120 },
+        "salesRegion": { "type": "string", "maxLength": 180 },
+        "supplierName": { "type": "string", "maxLength": 120 },
+        "supplierWhatsapp": { "type": "string", "maxLength": 30 },
+        "supplierContact": { "type": "string", "maxLength": 120 },
+        "defaultCommission": { "type": "number" },
+        "orderNotesTemplate": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["uid", "email"]
+    },
+    "EquipeMembro": {
+      "title": "EquipeMembro",
+      "description": "Membro autorizado a acessar e editar o espaço compartilhado da equipe (RBAC).",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "operador"], "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "addedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 },
+        "lastLoginAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["email", "role", "active"]
+    },
+    "WorkspaceMeta": {
+      "title": "WorkspaceMeta",
+      "description": "Metadados compartilhados do workspace para numeração sequencial, migração idempotente e exclusões sincronizadas.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "lastOrderNumber": { "type": "number" },
+        "migratedOwnerUids": { "type": "array" },
+        "seededInitialData": { "type": "boolean" },
+        "deletedOrderKeys": { "type": "array" },
+        "deletedClientIds": { "type": "array" },
+        "deletedProductIds": { "type": "array" },
+        "deletedSupplierIds": { "type": "array" },
+        "updatedByEmail": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["workspaceId"]
+    },
+    "Cliente": {
+      "title": "Cliente",
+      "description": "Cadastro de cliente comercial atendido pelo representante.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "shortName": { "type": "string", "maxLength": 120 },
+        "name": { "type": "string", "maxLength": 180 },
+        "document": { "type": "string", "maxLength": 35 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "city": { "type": "string", "maxLength": 100 },
+        "state": { "type": "string", "maxLength": 10 },
+        "address": { "type": "string", "maxLength": 200 },
+        "deliveryLocation": { "type": "string", "maxLength": 200 },
+        "referencePoint": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["active", "inactive"], "maxLength": 20 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByEmail": { "type": "string", "maxLength": 160 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "workspaceId", "name", "status"]
+    },
+    "Produto": {
+      "title": "Produto",
+      "description": "Item comercial do fornecedor vendido pelo representante.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "code": { "type": "string", "maxLength": 60 },
+        "name": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 800 },
+        "category": { "type": "string", "maxLength": 100 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 150 },
+        "salesUnit": { "type": "string", "enum": ["unidade", "dezena", "duzia", "pacote", "caixa"], "maxLength": 30 },
+        "packQuantity": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "lojistaPrice": { "type": "number" },
+        "galpaoPrice": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["active", "inactive"], "maxLength": 20 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByEmail": { "type": "string", "maxLength": 160 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "workspaceId", "code", "name", "salePrice", "status"]
+    },
+    "Fornecedor": {
+      "title": "Fornecedor",
+      "description": "Empresa fornecedora dos produtos responsável pela entrega e faturamento.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "maxLength": 180 },
+        "cnpj": { "type": "string", "maxLength": 35 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 250 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["active", "inactive"], "maxLength": 20 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByEmail": { "type": "string", "maxLength": 160 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "workspaceId", "name", "status"]
+    },
+    "Pedido": {
+      "title": "Pedido",
+      "description": "Pedido de venda encaminhado para o fornecedor faturar e entregar.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "source": { "type": "string", "maxLength": 30 },
+        "storefrontSubmissionId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "orderDate": { "type": "string", "maxLength": 30 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientShortName": { "type": "string", "maxLength": 120 },
+        "clientName": { "type": "string", "maxLength": 180 },
+        "representativeCompany": { "type": "string", "maxLength": 150 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 150 },
+        "commercialContact": { "type": "string", "maxLength": 120 },
+        "deliveryAddress": { "type": "string", "maxLength": 300 },
+        "referencePoint": { "type": "string", "maxLength": 200 },
+        "itemsCount": { "type": "number" },
+        "subtotalAmount": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "orderStatus": { "type": "string", "maxLength": 40 },
+        "financialStatus": { "type": "string", "maxLength": 40 },
+        "priceTier": { "type": "string", "maxLength": 30 },
+        "clientPaymentStatus": { "type": "string", "maxLength": 40 },
+        "supplierReceivedAmount": { "type": "number" },
+        "supplierReceivedDate": { "type": "string", "maxLength": 30 },
+        "proofDocumentUrl": { "type": "string", "maxLength": 500 },
+        "clientPaymentNotes": { "type": "string", "maxLength": 800 },
+        "reconciliationStatus": { "type": "string", "maxLength": 40 },
+        "invoicedAmount": { "type": "number" },
+        "reconciliationDate": { "type": "string", "maxLength": 30 },
+        "reconciliationNotes": { "type": "string", "maxLength": 800 },
+        "notes": { "type": "string", "maxLength": 1200 },
+        "version": { "type": "number" },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByEmail": { "type": "string", "maxLength": 160 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "workspaceId", "orderNumber", "totalAmount", "orderStatus"]
+    },
+    "Pagamento": {
+      "title": "Pagamento",
+      "description": "Lançamento financeiro vinculado a contas, recebimentos ou despesas.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "type": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "maxLength": 30 },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "paymentDate": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "workspaceId", "type", "amount"]
+    },
+    "MovimentacaoFinanceira": {
+      "title": "MovimentacaoFinanceira",
+      "description": "Registro de auditoria financeira, recebimento de comissão ou despesa de campo.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 180 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 150 },
+        "type": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "maxLength": 30 },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "responsiblePerson": { "type": "string", "maxLength": 120 },
+        "proofUrl": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByEmail": { "type": "string", "maxLength": 160 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "workspaceId", "type", "description", "amount", "date"]
+    },
+    "Configuracao": {
+      "title": "Configuracao",
+      "description": "Configuração compartilhada do painel e vitrine (banners, avisos e parâmetros).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "storeName": { "type": "string", "maxLength": 120 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "workspaceId"]
+    },
+    "VitrinePublica": {
+      "title": "VitrinePublica",
+      "description": "Configuração pública de banners, promoções e catálogo sanitizado para o Site de Vendas (sem dados financeiros ou PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "storeName": { "type": "string", "maxLength": 120 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "workspaceId", "storeName"]
+    },
+    "Midia": {
+      "title": "Midia",
+      "description": "Arquivo otimizado (foto de produto, banner ou comprovante) armazenado fora dos documentos principais.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "folder": { "type": "string", "enum": ["products", "banners", "receipts"], "maxLength": 30 },
+        "mimeType": { "type": "string", "maxLength": 60 },
+        "dataBase64": { "type": "string", "maxLength": 750000 },
+        "sizeBytes": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "userId", "workspaceId", "folder", "mimeType", "dataBase64"]
+    },
+    "PedidoVitrine": {
+      "title": "PedidoVitrine",
+      "description": "Fila de entrada de pedidos realizados no Site de Vendas público aguardando importação automática no painel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 80 },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pendente", "importado", "rejeitado"], "maxLength": 30 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "clientPhone": { "type": "string", "maxLength": 30 },
+        "clientCity": { "type": "string", "maxLength": 100 },
+        "deliveryAddress": { "type": "string", "maxLength": 200 },
+        "paymentTerms": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "items": { "type": "array" },
+        "totalPieces": { "type": "number" },
+        "totalDozens": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "importedOrderId": { "type": "string", "maxLength": 128 },
+        "importedOrderNumber": { "type": "string", "maxLength": 40 },
+        "importedAt": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["workspaceId", "storeId", "status", "clientName", "clientPhone", "clientCity", "deliveryAddress", "items", "totalAmount"]
+    }
+  },
+  "firestore": {
+    "/usuarios/{userId}": {
+      "schema": "Usuario",
+      "description": "Coleção de perfis de usuários."
+    },
+    "/users/{userId}": {
+      "schema": "Usuario",
+      "description": "Perfil pessoal do usuário logado."
+    },
+    "/equipe_membros/{memberEmail}": {
+      "schema": "EquipeMembro",
+      "description": "Membros autorizados e papéis (admin/operador) do espaço compartilhado."
+    },
+    "/workspace_meta/{workspaceId}": {
+      "schema": "WorkspaceMeta",
+      "description": "Controle de numeração sequencial, migração única e itens excluídos sincronizados entre a equipe."
+    },
+    "/clientes/{clienteId}": {
+      "schema": "Cliente",
+      "description": "Coleção compartilhada de clientes."
+    },
+    "/produtos/{produtoId}": {
+      "schema": "Produto",
+      "description": "Coleção compartilhada de produtos do catálogo."
+    },
+    "/fornecedores/{fornecedorId}": {
+      "schema": "Fornecedor",
+      "description": "Coleção compartilhada de empresas fornecedoras."
+    },
+    "/pedidos/{pedidoId}": {
+      "schema": "Pedido",
+      "description": "Coleção compartilhada de pedidos de vendas."
+    },
+    "/pagamentos/{pagamentoId}": {
+      "schema": "Pagamento",
+      "description": "Coleção compartilhada de pagamentos e recebimentos."
+    },
+    "/despesas/{despesaId}": {
+      "schema": "Pagamento",
+      "description": "Coleção compartilhada de despesas operacionais."
+    },
+    "/configuracoes/{configuracaoId}": {
+      "schema": "Configuracao",
+      "description": "Coleção compartilhada de configurações do sistema e vitrine (admin)."
+    },
+    "/movimentacoes_financeiras/{movimentacaoId}": {
+      "schema": "MovimentacaoFinanceira",
+      "description": "Coleção compartilhada de movimentações financeiras e prestação de contas."
+    },
+    "/vitrine_publica/{storeId}": {
+      "schema": "VitrinePublica",
+      "description": "Configuração pública da loja online (banners, promoções e catálogo sem custos)."
+    },
+    "/midias/{mediaId}": {
+      "schema": "Midia",
+      "description": "Repositório dedicado de imagens e comprovantes (fotos/banners públicos, comprovantes restritos à equipe)."
+    },
+    "/pedidos_vitrine/{submissionId}": {
+      "schema": "PedidoVitrine",
+      "description": "Pedidos recebidos via Site de Vendas público aguardando importação na coleção principal de pedidos."
+    }
+  }
+}

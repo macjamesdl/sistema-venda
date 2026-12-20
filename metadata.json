@@ -1,0 +1,6 @@
+{
+  "name": "Meu Controle de Vendas",
+  "description": "Sistema profissional de gestão de vendas externas para controle de pedidos, clientes, produtos e financeiro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

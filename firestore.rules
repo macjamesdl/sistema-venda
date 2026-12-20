@@ -1,0 +1,488 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ============================================================
+    // 1. AUTENTICAÇÃO, IDENTIDADE E RBAC
+    // ============================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() <= 160;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && userEmail() == 'travassost06@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isActiveMember() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/equipe_membros/$(userEmail()))
+        && get(/databases/$(database)/documents/equipe_membros/$(userEmail())).data.active == true;
+    }
+
+    function isTeamMember() {
+      return isBootstrapAdmin() || isActiveMember();
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isActiveMember() && get(/databases/$(database)/documents/equipe_membros/$(userEmail())).data.role == 'admin');
+    }
+
+    // ============================================================
+    // 2. VALIDADORES ESTÁTICOS E LIMITES VOLUMÉTRICOS
+    // ============================================================
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(id) {
+      return id is string && id.size() >= 5 && id.size() <= 160 && id.matches('^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$');
+    }
+
+    function isSharedDoc(data) {
+      return 'workspaceId' in data && data.workspaceId == 'ws_seu_fornecedor';
+    }
+
+    function hasValidAuthorAndWorkspace(data) {
+      return isSharedDoc(data)
+        && 'userId' in data
+        && data.userId is string
+        && data.userId.size() > 0
+        && data.userId.size() <= 128;
+    }
+
+    function optStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function optNum(data, field) {
+      return !(field in data) || data[field] is number;
+    }
+
+    function isImmutableCreatedAt(oldData, newData) {
+      return !('createdAt' in oldData)
+        || ('createdAt' in newData && newData.createdAt == oldData.createdAt);
+    }
+
+    function isValidWorkspaceMeta(data) {
+      return isSharedDoc(data)
+        && optNum(data, 'lastOrderNumber')
+        && (!('migratedOwnerUids' in data) || (data.migratedOwnerUids is list && data.migratedOwnerUids.size() <= 100))
+        && (!('seededInitialData' in data) || data.seededInitialData is bool)
+        && (!('deletedOrderKeys' in data) || (data.deletedOrderKeys is list && data.deletedOrderKeys.size() <= 1500))
+        && (!('deletedClientIds' in data) || (data.deletedClientIds is list && data.deletedClientIds.size() <= 1500))
+        && (!('deletedProductIds' in data) || (data.deletedProductIds is list && data.deletedProductIds.size() <= 1500))
+        && (!('deletedSupplierIds' in data) || (data.deletedSupplierIds is list && data.deletedSupplierIds.size() <= 500))
+        && optStr(data, 'updatedByEmail', 160)
+        && optStr(data, 'updatedAt', 50);
+    }
+
+    function isValidCliente(data) {
+      return hasValidAuthorAndWorkspace(data)
+        && data.keys().hasAll(['userId', 'workspaceId', 'name', 'status'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 180
+        && data.status in ['active', 'inactive']
+        && optStr(data, 'shortName', 120)
+        && optStr(data, 'document', 35)
+        && optStr(data, 'phone', 30)
+        && optStr(data, 'whatsapp', 30)
+        && optStr(data, 'city', 100)
+        && optStr(data, 'state', 20)
+        && optStr(data, 'address', 200)
+        && optStr(data, 'deliveryLocation', 200)
+        && optStr(data, 'referencePoint', 200)
+        && (!('addresses' in data) || (data.addresses is list && data.addresses.size() <= 20))
+        && optStr(data, 'notes', 800)
+        && optStr(data, 'updatedByUid', 128)
+        && optStr(data, 'updatedByEmail', 160)
+        && optStr(data, 'updatedByName', 120)
+        && optStr(data, 'createdAt', 50)
+        && optStr(data, 'updatedAt', 50);
+    }
+
+    function isValidProduto(data) {
+      return hasValidAuthorAndWorkspace(data)
+        && data.keys().hasAll(['userId', 'workspaceId', 'code', 'name', 'salePrice', 'status'])
+        && data.code is string && data.code.size() > 0 && data.code.size() <= 60
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 180
+        && data.salePrice is number && data.salePrice >= 0 && data.salePrice <= 1000000
+        && data.status in ['active', 'inactive']
+        && optStr(data, 'description', 800)
+        && optStr(data, 'category', 100)
+        && optStr(data, 'supplierId', 128)
+        && optStr(data, 'supplierName', 150)
+        && optStr(data, 'photoUrl', 2000)
+        && optStr(data, 'notes', 1500)
+        && optNum(data, 'costPrice')
+        && optNum(data, 'lojistaPrice')
+        && optNum(data, 'galpaoPrice')
+        && optNum(data, 'commissionRate')
+        && optNum(data, 'packQuantity')
+        && optStr(data, 'updatedByUid', 128)
+        && optStr(data, 'updatedByEmail', 160)
+        && optStr(data, 'updatedByName', 120)
+        && optStr(data, 'createdAt', 50)
+        && optStr(data, 'updatedAt', 50);
+    }
+
+    function isValidFornecedor(data) {
+      return hasValidAuthorAndWorkspace(data)
+        && data.keys().hasAll(['userId', 'workspaceId', 'name', 'status'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 180
+        && data.status in ['active', 'inactive']
+        && optStr(data, 'cnpj', 35)
+        && optStr(data, 'contactName', 120)
+        && optStr(data, 'phone', 30)
+        && optStr(data, 'whatsapp', 30)
+        && optStr(data, 'email', 160)
+        && optStr(data, 'address', 250)
+        && optStr(data, 'notes', 1500)
+        && optStr(data, 'updatedByUid', 128)
+        && optStr(data, 'updatedByEmail', 160)
+        && optStr(data, 'updatedByName', 120)
+        && optStr(data, 'createdAt', 50)
+        && optStr(data, 'updatedAt', 50);
+    }
+
+    function isValidPedido(data) {
+      return hasValidAuthorAndWorkspace(data)
+        && data.keys().hasAll(['userId', 'workspaceId', 'orderNumber', 'totalAmount', 'orderStatus'])
+        && data.orderNumber is string && data.orderNumber.size() > 0 && data.orderNumber.size() <= 40
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000
+        && data.orderStatus is string && data.orderStatus.size() > 0 && data.orderStatus.size() <= 40
+        && (!('items' in data) || (data.items is list && data.items.size() <= 150))
+        && (!('statusHistory' in data) || (data.statusHistory is list && data.statusHistory.size() <= 100))
+        && optStr(data, 'clientName', 180)
+        && optStr(data, 'clientShortName', 120)
+        && optStr(data, 'supplierName', 150)
+        && optStr(data, 'deliveryAddress', 300)
+        && optStr(data, 'proofDocumentUrl', 2000)
+        && optStr(data, 'clientPaymentNotes', 1000)
+        && optStr(data, 'reconciliationNotes', 1000)
+        && optStr(data, 'notes', 2000)
+        && optNum(data, 'version')
+        && optStr(data, 'updatedByUid', 128)
+        && optStr(data, 'updatedByEmail', 160)
+        && optStr(data, 'updatedByName', 120)
+        && optStr(data, 'createdAt', 50)
+        && optStr(data, 'updatedAt', 50);
+    }
+
+    function isValidMovimentacao(data) {
+      return hasValidAuthorAndWorkspace(data)
+        && data.keys().hasAll(['userId', 'workspaceId', 'type', 'description', 'amount', 'date'])
+        && data.type is string && data.type.size() > 0 && data.type.size() <= 60
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 300
+        && data.amount is number && data.amount >= 0 && data.amount <= 10000000
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 30
+        && optStr(data, 'proofUrl', 2000)
+        && optStr(data, 'notes', 1500)
+        && optStr(data, 'updatedByUid', 128)
+        && optStr(data, 'updatedByEmail', 160)
+        && optStr(data, 'updatedByName', 120)
+        && optStr(data, 'createdAt', 50);
+    }
+
+    function isValidFinancialRecord(data) {
+      return hasValidAuthorAndWorkspace(data)
+        && data.keys().hasAll(['userId', 'workspaceId', 'description', 'amount'])
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 300
+        && data.amount is number && data.amount >= 0 && data.amount <= 10000000
+        && optStr(data, 'type', 40)
+        && optStr(data, 'category', 100)
+        && optStr(data, 'status', 40)
+        && optStr(data, 'dueDate', 30)
+        && optStr(data, 'paymentDate', 30)
+        && optStr(data, 'orderId', 128)
+        && optStr(data, 'customerName', 180)
+        && optStr(data, 'notes', 1500)
+        && optStr(data, 'updatedByUid', 128)
+        && optStr(data, 'updatedByEmail', 160)
+        && optStr(data, 'updatedByName', 120)
+        && optStr(data, 'createdAt', 50)
+        && optStr(data, 'updatedAt', 50);
+    }
+
+    function isValidVitrine(data) {
+      return hasValidAuthorAndWorkspace(data)
+        && data.keys().hasAll(['userId', 'workspaceId', 'storeName'])
+        && data.storeName is string && data.storeName.size() > 0 && data.storeName.size() <= 120
+        && optStr(data, 'whatsappNumber', 30)
+        && (!('banners' in data) || (data.banners is list && data.banners.size() <= 30))
+        && (!('promoItems' in data) || (data.promoItems is list && data.promoItems.size() <= 100))
+        && (!('newArrivalIds' in data) || (data.newArrivalIds is list && data.newArrivalIds.size() <= 100))
+        && (!('bestSellerIds' in data) || (data.bestSellerIds is list && data.bestSellerIds.size() <= 100))
+        && (!('notices' in data) || (data.notices is list && data.notices.size() <= 30))
+        && (!('publicProducts' in data) || (data.publicProducts is list && data.publicProducts.size() <= 500))
+        && optStr(data, 'updatedAt', 50);
+    }
+
+    function isValidMidia(data) {
+      return hasValidAuthorAndWorkspace(data)
+        && data.keys().hasAll(['id', 'workspaceId', 'userId', 'folder', 'mimeType', 'dataBase64'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'userId', 'folder', 'mimeType', 'dataBase64', 'sizeBytes', 'createdAt'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.folder in ['products', 'banners', 'receipts']
+        && data.mimeType in ['image/webp', 'image/jpeg', 'image/png', 'application/pdf']
+        && data.dataBase64 is string && data.dataBase64.size() > 0 && data.dataBase64.size() <= 750000
+        && optNum(data, 'sizeBytes')
+        && optStr(data, 'createdAt', 50);
+    }
+
+    function isValidStorefrontIntake(data) {
+      return data.keys().hasAll(['workspaceId', 'storeId', 'status', 'clientName', 'clientPhone', 'clientCity', 'deliveryAddress', 'items', 'totalAmount'])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'storeId', 'status', 'clientName', 'clientPhone', 'clientCity',
+          'deliveryAddress', 'paymentTerms', 'notes', 'items', 'totalPieces', 'totalDozens',
+          'totalAmount', 'importedOrderId', 'importedOrderNumber', 'importedAt', 'createdAt'
+        ])
+        && data.workspaceId == 'ws_seu_fornecedor'
+        && data.status in ['pendente', 'importado', 'rejeitado']
+        && data.storeId is string && data.storeId.size() > 0 && data.storeId.size() <= 128
+        && data.clientName is string && data.clientName.size() > 0 && data.clientName.size() <= 120
+        && data.clientPhone is string && data.clientPhone.size() > 0 && data.clientPhone.size() <= 30
+        && data.clientCity is string && data.clientCity.size() > 0 && data.clientCity.size() <= 100
+        && data.deliveryAddress is string && data.deliveryAddress.size() > 0 && data.deliveryAddress.size() <= 200
+        && optStr(data, 'paymentTerms', 80)
+        && optStr(data, 'notes', 800)
+        && optStr(data, 'importedOrderId', 128)
+        && optStr(data, 'importedOrderNumber', 40)
+        && optStr(data, 'importedAt', 50)
+        && optStr(data, 'createdAt', 50)
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 100
+        && data.items[0] is map
+        && data.totalAmount is number
+        && data.totalAmount > 0
+        && data.totalAmount <= 1000000;
+    }
+
+    // ============================================================
+    // 3. REGRA PADRÃO GLOBAL DE BLOQUEIO (DEFAULT DENY)
+    // ============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ============================================================
+    // 4. EQUIPE, METADADOS E PERFIS
+    // ============================================================
+    match /equipe_membros/{memberEmail} {
+      allow get: if isVerifiedUser()
+        && isValidEmailId(memberEmail)
+        && (userEmail() == memberEmail.lower() || isTeamMember());
+      allow list: if isTeamMember();
+      allow create: if isValidEmailId(memberEmail)
+        && (isAdmin() || (isBootstrapAdmin() && userEmail() == memberEmail.lower()))
+        && request.resource.data.keys().hasAll(['email', 'role', 'active'])
+        && request.resource.data.keys().hasOnly(['email', 'name', 'role', 'active', 'uid', 'addedBy', 'createdAt', 'updatedAt', 'lastLoginAt'])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 160
+        && request.resource.data.role in ['admin', 'operador']
+        && request.resource.data.active is bool
+        && optStr(request.resource.data, 'name', 120)
+        && optStr(request.resource.data, 'uid', 128)
+        && optStr(request.resource.data, 'addedBy', 160);
+      allow update: if isValidEmailId(memberEmail)
+        && request.resource.data.keys().hasAll(['email', 'role', 'active'])
+        && request.resource.data.keys().hasOnly(['email', 'name', 'role', 'active', 'uid', 'addedBy', 'createdAt', 'updatedAt', 'lastLoginAt'])
+        && request.resource.data.role in ['admin', 'operador']
+        && request.resource.data.active is bool
+        && (
+          (isAdmin()
+            && !(memberEmail.lower() == 'travassost06@gmail.com'
+              && (request.resource.data.active == false || request.resource.data.role != 'admin')))
+          || (isBootstrapAdmin() && userEmail() == memberEmail.lower())
+          || (isTeamMember()
+            && userEmail() == memberEmail.lower()
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.active == resource.data.active
+            && request.resource.data.email == resource.data.email
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'name', 'lastLoginAt', 'updatedAt']))
+        );
+      allow delete: if isAdmin()
+        && isValidEmailId(memberEmail)
+        && memberEmail.lower() != 'travassost06@gmail.com';
+    }
+
+    match /workspace_meta/{workspaceId} {
+      allow get: if isTeamMember() && workspaceId == 'ws_seu_fornecedor';
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create: if isTeamMember()
+        && workspaceId == 'ws_seu_fornecedor'
+        && isValidWorkspaceMeta(request.resource.data);
+      allow update: if isTeamMember()
+        && workspaceId == 'ws_seu_fornecedor'
+        && isSharedDoc(resource.data)
+        && isValidWorkspaceMeta(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /usuarios/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create, update: if isOwner(userId) && isValidId(userId)
+        && optStr(request.resource.data, 'displayName', 120)
+        && optStr(request.resource.data, 'email', 160);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create, update: if isOwner(userId) && isValidId(userId)
+        && optStr(request.resource.data, 'displayName', 120)
+        && optStr(request.resource.data, 'email', 160)
+        && optStr(request.resource.data, 'phone', 30);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /{subcollection}/{docId} {
+        allow get, create, update, delete: if isOwner(userId) && isValidId(docId);
+      }
+    }
+
+    // ============================================================
+    // 5. COLEÇÕES OPERACIONAIS DO WORKSPACE (RBAC ESTRITO)
+    // ============================================================
+    match /clientes/{clienteId} {
+      allow get: if isTeamMember() && isValidId(clienteId) && (resource == null || isSharedDoc(resource.data));
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create: if isTeamMember() && isValidId(clienteId) && isValidCliente(request.resource.data);
+      allow update: if isTeamMember()
+        && isValidId(clienteId)
+        && isSharedDoc(resource.data)
+        && isValidCliente(request.resource.data)
+        && isImmutableCreatedAt(resource.data, request.resource.data);
+      allow delete: if isAdmin() && isValidId(clienteId) && (resource == null || isSharedDoc(resource.data));
+    }
+
+    match /produtos/{produtoId} {
+      allow get: if isTeamMember() && isValidId(produtoId) && (resource == null || isSharedDoc(resource.data));
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create: if isTeamMember() && isValidId(produtoId) && isValidProduto(request.resource.data);
+      allow update: if isTeamMember()
+        && isValidId(produtoId)
+        && isSharedDoc(resource.data)
+        && isValidProduto(request.resource.data)
+        && isImmutableCreatedAt(resource.data, request.resource.data);
+      allow delete: if isAdmin() && isValidId(produtoId) && (resource == null || isSharedDoc(resource.data));
+    }
+
+    match /fornecedores/{fornecedorId} {
+      allow get: if isTeamMember() && isValidId(fornecedorId) && (resource == null || isSharedDoc(resource.data));
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create: if isTeamMember() && isValidId(fornecedorId) && isValidFornecedor(request.resource.data);
+      allow update: if isTeamMember()
+        && isValidId(fornecedorId)
+        && isSharedDoc(resource.data)
+        && isValidFornecedor(request.resource.data)
+        && isImmutableCreatedAt(resource.data, request.resource.data);
+      allow delete: if isAdmin() && isValidId(fornecedorId) && (resource == null || isSharedDoc(resource.data));
+    }
+
+    match /pedidos/{pedidoId} {
+      allow get: if isTeamMember() && isValidId(pedidoId) && (resource == null || isSharedDoc(resource.data));
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create: if isTeamMember() && isValidId(pedidoId) && isValidPedido(request.resource.data);
+      allow update: if isTeamMember()
+        && isValidId(pedidoId)
+        && isSharedDoc(resource.data)
+        && isValidPedido(request.resource.data)
+        && isImmutableCreatedAt(resource.data, request.resource.data);
+      allow delete: if isAdmin() && isValidId(pedidoId) && (resource == null || isSharedDoc(resource.data));
+    }
+
+    match /pagamentos/{pagamentoId} {
+      allow get: if isTeamMember() && isValidId(pagamentoId) && (resource == null || isSharedDoc(resource.data));
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create: if isTeamMember() && isValidId(pagamentoId) && isValidFinancialRecord(request.resource.data);
+      allow update: if isTeamMember()
+        && isValidId(pagamentoId)
+        && isSharedDoc(resource.data)
+        && isValidFinancialRecord(request.resource.data)
+        && isImmutableCreatedAt(resource.data, request.resource.data);
+      allow delete: if isAdmin() && isValidId(pagamentoId) && (resource == null || isSharedDoc(resource.data));
+    }
+
+    match /despesas/{despesaId} {
+      allow get: if isTeamMember() && isValidId(despesaId) && (resource == null || isSharedDoc(resource.data));
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create: if isTeamMember() && isValidId(despesaId) && isValidFinancialRecord(request.resource.data);
+      allow update: if isTeamMember()
+        && isValidId(despesaId)
+        && isSharedDoc(resource.data)
+        && isValidFinancialRecord(request.resource.data)
+        && isImmutableCreatedAt(resource.data, request.resource.data);
+      allow delete: if isAdmin() && isValidId(despesaId) && (resource == null || isSharedDoc(resource.data));
+    }
+
+    match /movimentacoes_financeiras/{movId} {
+      allow get: if isTeamMember() && isValidId(movId) && (resource == null || isSharedDoc(resource.data));
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create: if isTeamMember() && isValidId(movId) && isValidMovimentacao(request.resource.data);
+      allow update: if isTeamMember()
+        && isValidId(movId)
+        && isSharedDoc(resource.data)
+        && isValidMovimentacao(request.resource.data);
+      allow delete: if isAdmin() && isValidId(movId) && (resource == null || isSharedDoc(resource.data));
+    }
+
+    match /configuracoes/{configuracaoId} {
+      allow get: if isTeamMember() && isValidId(configuracaoId) && (resource == null || isSharedDoc(resource.data));
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create, update: if isAdmin() && isValidId(configuracaoId) && hasValidAuthorAndWorkspace(request.resource.data);
+      allow delete: if isAdmin() && isValidId(configuracaoId) && (resource == null || isSharedDoc(resource.data));
+    }
+
+    // ============================================================
+    // 6. VITRINE PÚBLICA, MÍDIAS PROTEGIDAS E FILA DA VITRINE
+    // ============================================================
+    match /vitrine_publica/{storeId} {
+      allow get: if isValidId(storeId);
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && storeId == 'vitrine_principal'
+        && isValidVitrine(request.resource.data);
+      allow delete: if isAdmin() && isValidId(storeId);
+    }
+
+    match /midias/{mediaId} {
+      // Produtos e banners são públicos para a vitrine; comprovantes financeiros (receipts) exigem equipe autenticada
+      allow get: if isValidId(mediaId)
+        && ((resource != null && resource.data.folder in ['products', 'banners']) || isTeamMember());
+      allow list: if false;
+      allow create, update: if isTeamMember()
+        && isValidId(mediaId)
+        && isValidMidia(request.resource.data);
+      allow delete: if isValidId(mediaId)
+        && (isAdmin() || (isTeamMember() && resource != null && resource.data.folder in ['products', 'banners']));
+    }
+
+    match /pedidos_vitrine/{submissionId} {
+      allow get: if isTeamMember() && isValidId(submissionId) && (resource == null || isSharedDoc(resource.data));
+      allow list: if isTeamMember() && isSharedDoc(resource.data);
+      allow create: if isValidId(submissionId)
+        && request.resource.data.status == 'pendente'
+        && isValidStorefrontIntake(request.resource.data);
+      allow update: if isTeamMember()
+        && isValidId(submissionId)
+        && isSharedDoc(resource.data)
+        && isValidStorefrontIntake(request.resource.data);
+      allow delete: if isAdmin() && isValidId(submissionId) && (resource == null || isSharedDoc(resource.data));
+    }
+  }
+}
